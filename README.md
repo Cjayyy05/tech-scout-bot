@@ -1,4 +1,4 @@
-# Tech Scout AI
+# Tech Scout Bot
 
 Tech Scout AI finds GitHub projects and Hacker News stories for short tech videos. Each morning, Gemini ranks fresh sources and the bot sends up to three pitches to a private Discord channel.
 
