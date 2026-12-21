@@ -1,0 +1,431 @@
+{
+  "name": "02 · Script Writer",
+  "id": "TechScriptWriter",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1  /  Two routes, one source\nBind Header Auth to the POST webhook. The body is { \"url\": \"…\" }. Approved pitches enter via Execute Sub-workflow. Only the URL reaches the source reader. The bot checks every network destination and limits extracted text to 32,000 characters.",
+        "width": 800,
+        "height": 190,
+        "color": 5
+      },
+      "id": "f7fd493e-a385-49d9-b859-6daf42e70f2d",
+      "name": "Inputs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        -430
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2  /  Generate and validate\nGemini receives the source as untrusted text. The companion repairs JSON, retries malformed output once, checks the exact Zod fields and restores the original URL. An invalid brief goes to health, never into Sheets.",
+        "width": 720,
+        "height": 190,
+        "color": 4
+      },
+      "id": "a1ff905b-679d-4f89-addc-c6fcad422fc7",
+      "name": "Model contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -430
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3  /  Save before delivery\nChoose a Google Sheets credential. Named columns must match the README. RAW prevents formula interpretation. Discord.js sends the preview with brief.md attached, then marks the source scripted. Bind the Discord Bot credential for invalid-output alerts.",
+        "width": 850,
+        "height": 190,
+        "color": 3
+      },
+      "id": "653c7692-85be-4239-9767-6d9bd959b31a",
+      "name": "Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        -430
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "={{ $env.SCRIPT_WEBHOOK_PATH }}",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "f7a9c71c-f57f-4324-9472-0dc9bfcb1b40",
+      "name": "Script request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -100
+      ],
+      "webhookId": "1efb6eb7-1d91-4a44-a611-f40ced2061fb"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a3424acb-ec57-4f99-9d40-d1cd807512ef",
+      "name": "Approved pitch",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/readme' }}",
+        "options": {
+          "timeout": 50000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "GET",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.body?.url ?? $json.url }}"
+            }
+          ]
+        }
+      },
+      "id": "dab1bb80-95a4-4228-a202-e55789c38f63",
+      "name": "Read public source",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/generate/script' }}",
+        "options": {
+          "timeout": 360000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "b42658b5-f1ac-4a6d-b617-013de1acbe7d",
+      "name": "Gemini video brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        650,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/validate/script' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "b830d04e-8621-469d-9ddf-c70282a91c76",
+      "name": "Validate brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "57c1e5cb-3816-4ae5-810f-631960662d65",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cdc46c29-ecf0-411d-8de8-aa6134f1c7e0",
+      "name": "Valid brief?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1210,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.data;\nreturn [{json:{\n  created_at:new Date().toISOString(), title:b.title, source_url:b.source_url,\n  summary:b.summary, hooks:b.hooks.join('\\n'), script_45s:b.script_45s,\n  visual_cues:b.visual_cues.join('\\n'), tags:b.tags.join(', ')\n}}];"
+      },
+      "id": "b0be1c7b-e09d-4bb2-8a99-a59a0d488121",
+      "name": "Prepare tracker row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.SHEETS_DOCUMENT_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.SHEETS_TAB }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        }
+      },
+      "id": "a8d275a0-6627-4ae6-b278-ac543882bfc5",
+      "name": "Append script to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1780,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/publish' }}",
+        "options": {
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({brief:$('Validate brief').first().json.data,run:$execution.id}) }}"
+      },
+      "id": "8feda0fe-2c9b-4883-8ef7-705c852a95c9",
+      "name": "Discord preview and Markdown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2110,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "botToken",
+        "resource": "message",
+        "operation": "send",
+        "guildId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_GUILD_ID }}",
+          "mode": "id"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_HEALTH_CHANNEL_ID }}",
+          "mode": "id"
+        },
+        "content": "",
+        "options": {},
+        "embeds": {
+          "values": [
+            {
+              "inputMethod": "json",
+              "json": "={{ JSON.stringify({title:'Writer · invalid brief',color:15158332,description:'No script saved. '+$json.error+' · Run '+$execution.id}) }}"
+            }
+          ]
+        }
+      },
+      "id": "b1c75cfd-9746-4496-9cfd-5e265bb13129",
+      "name": "Flag invalid brief",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1510,
+        190
+      ],
+      "webhookId": "7547cf67-0825-4af0-b99f-ed1d57f9fa94"
+    }
+  ],
+  "connections": {
+    "Script request": {
+      "main": [
+        [
+          {
+            "node": "Read public source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read public source": {
+      "main": [
+        [
+          {
+            "node": "Gemini video brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini video brief": {
+      "main": [
+        [
+          {
+            "node": "Validate brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate brief": {
+      "main": [
+        [
+          {
+            "node": "Valid brief?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid brief?": {
+      "main": [
+        [
+          {
+            "node": "Prepare tracker row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag invalid brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare tracker row": {
+      "main": [
+        [
+          {
+            "node": "Append script to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append script to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Discord preview and Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved pitch": {
+      "main": [
+        [
+          {
+            "node": "Read public source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "TechErrorHandler"
+  },
+  "pinData": {}
+}

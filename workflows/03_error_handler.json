@@ -1,0 +1,155 @@
+{
+  "name": "03 · Error Handler",
+  "id": "TechErrorHandler",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Production error monitoring\nSelect this workflow in the Error workflow setting on 01 and 02. Bind Discord Bot on the red alert node. Trigger failures may have no execution link. The SQLite log is best effort so a companion outage still sends an alert. Test by causing an automatic run to fail, not through Execute Workflow.",
+        "width": 1060,
+        "height": 200,
+        "color": 3
+      },
+      "id": "309c0d49-6b39-4e68-8fe3-52cc00e8da94",
+      "name": "How to route failures",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -330
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1d5b4abe-eedd-4edb-a1a4-83d9116d9251",
+      "name": "Production failure",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst run = input.execution ?? input.trigger ?? {};\nconst error = run.error ?? {};\nconst clean = value=>String(value).replace(/https?:\\/\\/\\S+/gi,'[URL removed]')\n  .replace(/(?:bearer|token|password|secret|api[_-]?key|authorization|x-tech-key|x-internal-key)\\s*[:= ]+\\s*\\S+/gi,'[redacted]')\n  .replace(/[A-Za-z0-9_.-]{32,}/g,'[redacted]').slice(0,950);\nconst link = /^https?:\\/\\//.test(run.url||'') ? run.url.slice(0,900) : '';\nconst embed = {title:'Tech Scout · execution failed', color:15158332, timestamp:new Date().toISOString(),\n  fields:[\n    {name:'Workflow',value:clean(input.workflow?.name || 'Unknown')},\n    {name:'Failed node',value:clean(run.lastNodeExecuted || error.node?.name || 'Trigger')},\n    {name:'Message',value:clean(error.message || error.cause?.message || 'Check n8n logs')},\n    {name:'Execution',value:link ? '[Inspect run]('+link+')' : 'No execution link available'}\n  ]};\nreturn [{json:{embed, run:String(run.id||'trigger')}}];"
+      },
+      "id": "bc1d0639-f2db-4b94-97ae-7b015eb24c91",
+      "name": "Prepare incident",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/log' }}",
+        "options": {
+          "timeout": 5000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({event:'error',run:$json.run,detail:JSON.stringify($json.embed)}) }}"
+      },
+      "id": "d4541d26-d416-41de-bbb7-d40bb91849f5",
+      "name": "Log to SQLite",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        550,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "botToken",
+        "resource": "message",
+        "operation": "send",
+        "guildId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_GUILD_ID }}",
+          "mode": "id"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_HEALTH_CHANNEL_ID }}",
+          "mode": "id"
+        },
+        "content": "",
+        "options": {},
+        "embeds": {
+          "values": [
+            {
+              "inputMethod": "json",
+              "json": "={{ JSON.stringify($('Prepare incident').first().json.embed) }}"
+            }
+          ]
+        }
+      },
+      "id": "5a99ae65-15ec-4d70-a40a-3d8ef3248247",
+      "name": "Alert bot-health",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        855,
+        0
+      ],
+      "webhookId": "b975100c-ee85-4053-a851-23d5f2331985"
+    }
+  ],
+  "connections": {
+    "Production failure": {
+      "main": [
+        [
+          {
+            "node": "Prepare incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare incident": {
+      "main": [
+        [
+          {
+            "node": "Log to SQLite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to SQLite": {
+      "main": [
+        [
+          {
+            "node": "Alert bot-health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}

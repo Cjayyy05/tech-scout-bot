@@ -1,0 +1,83 @@
+x-common: &common
+  restart: unless-stopped
+  init: true
+  networks: [backend]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-shared: &shared
+  TZ: Asia/Kuala_Lumpur
+  INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+  DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?Set DISCORD_GUILD_ID}
+  DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID:?Set DISCORD_CHANNEL_ID}
+  SCOUT_WEBHOOK_PATH: ${SCOUT_WEBHOOK_PATH:-tech-scout}
+  SCRIPT_WEBHOOK_PATH: ${SCRIPT_WEBHOOK_PATH:-tech-script}
+
+services:
+  n8n:
+    <<: *common
+    image: n8nio/n8n:2.50.16
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      <<: *shared
+      GENERIC_TIMEZONE: Asia/Kuala_Lumpur
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:-http://localhost:5678/}
+      N8N_PROXY_HOPS: ${N8N_PROXY_HOPS:-0}
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "1000"
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "4"
+      DISCORD_HEALTH_CHANNEL_ID: ${DISCORD_HEALTH_CHANNEL_ID:?Set DISCORD_HEALTH_CHANNEL_ID}
+      SHEETS_DOCUMENT_ID: ${SHEETS_DOCUMENT_ID:?Set SHEETS_DOCUMENT_ID}
+      SHEETS_TAB: ${SHEETS_TAB:-Briefs}
+      WRITER_WORKFLOW_ID: ${WRITER_WORKFLOW_ID:-TechScriptWriter}
+      BOT_SERVICE_URL: ${BOT_SERVICE_URL:-http://bot-service:3000}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/imports:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 60s
+
+  bot-service:
+    <<: *common
+    build: ./bot-service
+    environment:
+      <<: *shared
+      SQLITE_PATH: /data/tech.sqlite
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:?Set DISCORD_BOT_TOKEN}
+      DISCORD_OWNER_ID: ${DISCORD_OWNER_ID:?Set DISCORD_OWNER_ID}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      N8N_INTERNAL_URL: ${N8N_INTERNAL_URL:-http://n8n:5678}
+    volumes:
+      - bot_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 45s
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  n8n_data:
+  bot_data:

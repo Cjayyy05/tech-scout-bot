@@ -1,0 +1,996 @@
+{
+  "name": "01 · Daily Tech Scout",
+  "id": "TechDailyScout01",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1  /  Find promising sources\n09:00 Asia/Kuala_Lumpur or authenticated POST from /scout. Select Header Auth on the webhook. GitHub Search supplies newly created projects and a sample of recently pushed projects. The latter qualify only after measured star growth. HN uses the top stories feed.",
+        "width": 1170,
+        "height": 185,
+        "color": 5
+      },
+      "id": "070b845a-d094-4aed-980d-a1bea04220a1",
+      "name": "Discovery guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -510
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "f7c2289d-bc10-4d83-818a-26b0549adca6",
+      "name": "Daily at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "={{ $env.SCOUT_WEBHOOK_PATH }}",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "b1dc7efc-39b1-4440-b458-5641aa298cf1",
+      "name": "Scout request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        100
+      ],
+      "webhookId": "51d2f489-1a12-43d4-a580-cf7cf9c7dc20"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{since: new Date(Date.now()-7*86400000).toISOString().slice(0,10)}}];"
+      },
+      "id": "2260dd1a-bce9-4874-a4f3-51478d0a7568",
+      "name": "Seven day window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/search/repositories",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ 'is:public archived:false fork:false created:>=' + $json.since }}"
+            },
+            {
+              "name": "sort",
+              "value": "stars"
+            },
+            {
+              "name": "order",
+              "value": "desc"
+            },
+            {
+              "name": "per_page",
+              "value": "20"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify(Object.assign({'User-Agent':'TechSourceFinder',Accept:'application/vnd.github+json'},$env.GITHUB_TOKEN ? {Authorization:'Bearer '+$env.GITHUB_TOKEN} : {})) }}"
+      },
+      "id": "65335208-213b-4476-9c2b-15dfd7de95d1",
+      "name": "GitHub new repositories",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        470,
+        -230
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/search/repositories",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ 'is:public archived:false fork:false stars:100..50000 pushed:>=' + $json.since }}"
+            },
+            {
+              "name": "sort",
+              "value": "stars"
+            },
+            {
+              "name": "order",
+              "value": "desc"
+            },
+            {
+              "name": "per_page",
+              "value": "60"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify(Object.assign({'User-Agent':'TechSourceFinder',Accept:'application/vnd.github+json'},$env.GITHUB_TOKEN ? {Authorization:'Bearer '+$env.GITHUB_TOKEN} : {})) }}"
+      },
+      "id": "1956e4d5-23a2-4034-a54c-8f941138d9e7",
+      "name": "GitHub recently pushed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        470,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/trends' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({repos:$json.items.map(r=>({url:r.html_url,stars:r.stargazers_count}))}) }}"
+      },
+      "id": "cca3ca17-af37-4173-8d5c-8201d9d3eba6",
+      "name": "Measure star growth",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://hacker-news.firebaseio.com/v0/topstories.json",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6510e2ee-079b-4b60-ac32-7b122dd2ca6a",
+      "name": "HN top stories",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        470,
+        235
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.first().json.body.slice(0,15).map(id=>({json:{id}}));"
+      },
+      "id": "121d8935-22d1-4fbf-a9ca-b3db39661733",
+      "name": "First 15 stories",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        710,
+        235
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://hacker-news.firebaseio.com/v0/item/' + Number($json.id) + '.json' }}",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 400
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "c6714f1b-f337-4ff6-85da-c2a2568712d5",
+      "name": "HN story details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        955,
+        235
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "70010d94-37f3-4200-91c2-33461bdf3141",
+      "name": "Join feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1190,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2  /  Score up to ten unseen candidates\nThe companion normalizes URLs and alternates the feed mix. Each Gemini request uses the same JSON schema as Zod. Invalid answers are repaired or retried once. A score below 4 is left out. Tune the request spacing in Gemini relevance for your quota.",
+        "width": 1500,
+        "height": 185,
+        "color": 4
+      },
+      "id": "94392967-2312-414e-95fb-8db6a566afbe",
+      "name": "Scoring guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1370,
+        -510
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fresh = $('GitHub new repositories').first().json.items;\nconst active = $('GitHub recently pushed').first().json.items;\nconst gains = new Map($('Measure star growth').first().json.trends.map(t=>[t.url,t.gain]));\nconst licensed = r => r.license?.spdx_id && !['NOASSERTION','NONE'].includes(r.license.spdx_id);\nconst repo = r => ({url:r.html_url, title:r.full_name, origin:'github', points:r.stargazers_count,\n  description: [r.language, r.description, 'Stars gained in observed week: '+(gains.get(r.html_url)||0)].filter(Boolean).join(' · ').slice(0,800)});\nconst rising = active.filter(r=>licensed(r) && gains.get(r.html_url)>=10)\n  .sort((a,b)=>gains.get(b.html_url)-gains.get(a.html_url)).map(repo);\nconst stories = $('HN story details').all().map(i=>i.json.body)\n  .filter(s=>s?.type==='story' && s.url && !s.dead && !s.deleted)\n  .map(s=>({url:s.url,title:s.title,origin:'hn',points:s.score||0,description:(s.descendants||0)+' comments on Hacker News'}));\nconst lists = [fresh.filter(licensed).map(repo),stories,rising];\nconst candidates = [];\nfor(let i=0;i<Math.max(...lists.map(l=>l.length));i++) for(const l of lists) if(l[i]) candidates.push(l[i]);\nreturn [{json:{candidates}}];"
+      },
+      "id": "51c2cb21-fd41-4f31-a795-088a1c951b89",
+      "name": "Mix new, rising and HN",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1410,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/dedupe/check' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "a9fe1e38-ba53-4949-a6fa-d25bb4dffc62",
+      "name": "Check SQLite",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38cdc83d-314c-41eb-890c-2fe51870d008",
+              "leftValue": "={{ $json.candidates.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "81cfc136-ed89-46a3-bdb9-46748a65b6c5",
+      "name": "Anything new?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/log' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({event:'empty',run:$execution.id,detail:'No new sources'}) }}"
+      },
+      "id": "249e615c-129a-419c-8f97-a3bff18d3f98",
+      "name": "Log quiet day",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "candidates",
+        "options": {}
+      },
+      "id": "e1da00f0-c6eb-4c18-a577-4728992e617f",
+      "name": "Unseen sources",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/generate/scout' }}",
+        "options": {
+          "timeout": 360000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "d7fbb216-25da-45ec-9f1a-57d8edbbe0f3",
+      "name": "Gemini relevance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/validate/scout' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "f04ac5eb-2b2c-4d99-8f59-8bed9bbad489",
+      "name": "Validate scores",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all().map(i=>i.json).filter(i=>i.ok);\nconst demo = {high:3,medium:2,low:1};\nconst ranked = results.filter(i=>i.data.score>=4)\n  .sort((a,b)=>b.data.score-a.data.score || demo[b.data.demo_potential]-demo[a.data.demo_potential]);\nreturn [{json:{ranked, valid:results.length}}];"
+      },
+      "id": "04c23463-6f42-4e58-bdd5-2d910044a1bb",
+      "name": "Rank eligible sources",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2ed77bd-b034-4b73-a52a-f099f8bd62e5",
+              "leftValue": "={{ $json.valid > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "604e79db-80d0-493e-b84e-92665c975b83",
+      "name": "Any valid scores?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2970,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "botToken",
+        "resource": "message",
+        "operation": "send",
+        "guildId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_GUILD_ID }}",
+          "mode": "id"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $env.DISCORD_HEALTH_CHANNEL_ID }}",
+          "mode": "id"
+        },
+        "content": "",
+        "options": {},
+        "embeds": {
+          "values": [
+            {
+              "inputMethod": "json",
+              "json": "={{ JSON.stringify({title:'Scout · no valid scores',color:15158332,description:'Gemini returned invalid JSON for every candidate. Check SQLite runs and model settings.'}) }}"
+            }
+          ]
+        }
+      },
+      "id": "f08737d7-dc9b-474e-9436-31dbba5bae49",
+      "name": "Report unusable scores",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        3210,
+        220
+      ],
+      "webhookId": "147bb43d-4638-44b2-a561-342e8994a304"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/dedupe/mark' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({urls:$json.ranked.map(r=>r.url),limit:3,run:$execution.id}) }}"
+      },
+      "id": "81cc8d03-187b-47f4-80d5-501f859c6990",
+      "name": "Reserve top three",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ranking = $('Rank eligible sources').first().json.ranked;\nconst sources = $('Check SQLite').first().json.candidates;\nconst clean = s=>s.replace(/[<>\\\\[\\]`*_@]/g,'').trim();\nreturn $input.first().json.claimed.map(url=>{\n  const r = ranking.find(v=>v.url===url).data;\n  const item = sources.find(v=>v.url===url);\n  const message = ['**'+clean(item.title)+'**  ·  '+r.score+'/10',\n    clean(r.category)+'  ·  '+r.demo_potential+' demo potential  ·  '+item.origin.toUpperCase()+' '+item.points,\n    '',clean(r.one_line_pitch),'',clean(r.why_it_matters),'','<'+url+'>','Approval closes in 24 hours.'].join('\\n');\n  return {json:{url,message:message.slice(0,4050)}};\n});"
+      },
+      "id": "a606689f-0bf7-4336-bc4e-d4a3246c981c",
+      "name": "Build pitch cards",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "d9d686b0-e6a7-4138-a653-b4fb6c508401",
+      "name": "Loop over pitches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $workflow.id }}",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "e48ccf06-37f0-4e37-8bc8-29a004e825da",
+      "name": "Start independent approval",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3890,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3  /  Reserve and dispatch\nSQLite claims up to three URLs. Each iteration starts an independent sub-execution of this workflow without waiting.",
+        "width": 1180,
+        "height": 185,
+        "color": 3
+      },
+      "id": "870d4bcd-65b7-40fe-be02-3c4fd24fde81",
+      "name": "Fan out",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2960,
+        -510
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4  /  Owner approval\nThe companion posts private Discord buttons. It checks the user, server and channel, then consumes the pitch once within 24 hours. Write Script calls the authenticated 02 webhook. Skip records the decision locally.",
+        "width": 1430,
+        "height": 165,
+        "color": 6
+      },
+      "id": "ce62beb7-1f3a-4366-a2b6-2413614616b6",
+      "name": "Approval guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        490
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "326c3116-e241-4696-8a4b-57bb65ac067f",
+      "name": "One pitch",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        40,
+        760
+      ]
+    },
+    {
+      "id": "0339992a-cf7a-4f8b-bf75-2c9e64464b4f",
+      "position": [
+        290,
+        760
+      ],
+      "name": "Write Script or Skip",
+      "parameters": {
+        "url": "={{ $env.BOT_SERVICE_URL + '/api/pitch' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $env.INTERNAL_SECRET }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({url:$json.url,message:$json.message}) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    }
+  ],
+  "connections": {
+    "Daily at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Seven day window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scout request": {
+      "main": [
+        [
+          {
+            "node": "Seven day window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seven day window": {
+      "main": [
+        [
+          {
+            "node": "GitHub new repositories",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GitHub recently pushed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HN top stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub new repositories": {
+      "main": [
+        [
+          {
+            "node": "Join feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub recently pushed": {
+      "main": [
+        [
+          {
+            "node": "Measure star growth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Measure star growth": {
+      "main": [
+        [
+          {
+            "node": "Join feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HN top stories": {
+      "main": [
+        [
+          {
+            "node": "First 15 stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First 15 stories": {
+      "main": [
+        [
+          {
+            "node": "HN story details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HN story details": {
+      "main": [
+        [
+          {
+            "node": "Join feeds",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Join feeds": {
+      "main": [
+        [
+          {
+            "node": "Mix new, rising and HN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mix new, rising and HN": {
+      "main": [
+        [
+          {
+            "node": "Check SQLite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check SQLite": {
+      "main": [
+        [
+          {
+            "node": "Anything new?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything new?": {
+      "main": [
+        [
+          {
+            "node": "Unseen sources",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log quiet day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unseen sources": {
+      "main": [
+        [
+          {
+            "node": "Gemini relevance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini relevance": {
+      "main": [
+        [
+          {
+            "node": "Validate scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate scores": {
+      "main": [
+        [
+          {
+            "node": "Rank eligible sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank eligible sources": {
+      "main": [
+        [
+          {
+            "node": "Any valid scores?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any valid scores?": {
+      "main": [
+        [
+          {
+            "node": "Reserve top three",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report unusable scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve top three": {
+      "main": [
+        [
+          {
+            "node": "Build pitch cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build pitch cards": {
+      "main": [
+        [
+          {
+            "node": "Loop over pitches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over pitches": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Start independent approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start independent approval": {
+      "main": [
+        [
+          {
+            "node": "Loop over pitches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One pitch": {
+      "main": [
+        [
+          {
+            "node": "Write Script or Skip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "TechErrorHandler"
+  },
+  "pinData": {}
+}
